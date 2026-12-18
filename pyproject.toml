@@ -7,12 +7,13 @@ name = "fuser-edid"
 version = "0.1.0"
 description = "Cross-platform serial EDID writer for video fusers (experimental)"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = ["pyserial>=3.5"]
 
 [project.scripts]
 fuser-edid = "fuser_edid:main"
+fuser-edid-gui = "fuser_edid_gui:main"
 
 [tool.setuptools]
-py-modules = ["fuser_edid"]
+py-modules = ["fuser_edid", "fuser_edid_gui", "edid_build"]

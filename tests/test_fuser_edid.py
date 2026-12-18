@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 
+import edid_build
 import fuser_edid as fe
 
 
@@ -80,6 +81,28 @@ class Tests(unittest.TestCase):
                 code = fe.main(["write", path, "--slot", "2", "--port", "no-such-port"])
         self.assertEqual(code, 0)
         self.assertIn("dry run", out.getvalue())
+
+
+
+
+class BuildTests(unittest.TestCase):
+    def test_generated_edid_is_valid_and_decodes(self):
+        for width, height, refresh in ((1920, 1080, 240), (2560, 1440, 144), (3840, 2160, 60), (3440, 1440, 100)):
+            edid = edid_build.build(width, height, refresh)
+            fe.validate(edid)
+            w, h, hz, _ = fe.detailed_timings(edid)[0]
+            self.assertEqual((w, h), (width, height))
+            self.assertAlmostEqual(hz, refresh, delta=0.2)
+
+    def test_known_cvt_rb_clock(self):
+        self.assertEqual(edid_build.cvt_rb(2560, 1440, 60)[0], 241_500_000)
+
+    def test_rejects_bad_parameters(self):
+        for kwargs in ({"manufacturer": "A1"}, {"week": 0}, {"year": 1980}, {"name": ""}, {"product": 0x10000}):
+            with self.assertRaises(fe.FuserError):
+                edid_build.build(1920, 1080, 60, **kwargs)
+        with self.assertRaises(fe.FuserError):
+            edid_build.build(2560, 1440, 240)
 
 
 if __name__ == "__main__":

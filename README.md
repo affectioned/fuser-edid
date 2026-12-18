@@ -7,9 +7,18 @@ A small open-source, cross-platform (Windows, Linux, macOS) command-line alterna
 > analysis of one injector build. The only unit tried so far (DCKJ DC241DH) sent **no reply**, so it
 > may use a different protocol. Reports for other models are welcome.
 
-## Install
+## Download
 
-Python 3.8 or newer.
+The [Releases page](https://github.com/affectioned/fuser-edid/releases) has a single-file GUI program for
+Windows and Linux (x64) and a zipped app for macOS (Apple silicon). The builds are unsigned, so your
+system may warn before running them.
+
+The GUI can load a 256-byte file or generate a **basic** EDID (one CVT reduced-blanking timing, no
+audio or HDR data, up to 655 MHz) from a few parameters. It does not reproduce the original tool's presets.
+
+## Install from source
+
+Python 3.10 or newer, with Tk for the GUI.
 
 ```
 python -m pip install .
