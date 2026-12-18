@@ -14,9 +14,57 @@ PARAMS = [("manufacturer", "Manufacturer (3 letters)", "GEN"), ("product", "Prod
           ("refresh", "Refresh rate (Hz)", "60")]
 
 
+BG, CARD, FIELD, LINE = "#14161a", "#1d2026", "#272b33", "#353a45"
+FG, MUTED, ACCENT, ACCENT_HOVER = "#e8eaed", "#9aa0aa", "#4f8cff", "#6ea1ff"
+
+
+def apply_theme(root):
+    """Dark, flat ttk theme built on 'clam', which is restylable on all three systems."""
+    family = {"win32": "Segoe UI", "darwin": "Helvetica Neue"}.get(sys.platform, "DejaVu Sans")
+    font = (family, 10)
+    root.configure(bg=BG)
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure(".", background=BG, foreground=FG, font=font, bordercolor=LINE,
+                    lightcolor=LINE, darkcolor=LINE, troughcolor=BG, focuscolor=ACCENT)
+    style.configure("Card.TFrame", background=CARD)
+    style.configure("Card.TLabel", background=CARD)
+    style.configure("Muted.TLabel", foreground=MUTED)
+    style.configure("Title.TLabel", font=(family, 16, "bold"))
+    style.configure("Section.TLabel", background=CARD, foreground=MUTED, font=(family, 9, "bold"))
+    for name in ("TEntry", "TCombobox"):
+        style.configure(name, fieldbackground=FIELD, foreground=FG, insertcolor=FG,
+                        arrowcolor=FG, background=FIELD, padding=6)
+        style.map(name, fieldbackground=[("readonly", FIELD)], foreground=[("readonly", FG)],
+                  bordercolor=[("focus", ACCENT)], lightcolor=[("focus", ACCENT)],
+                  selectbackground=[("readonly", FIELD)], selectforeground=[("readonly", FG)])
+    style.configure("TButton", background=FIELD, padding=(14, 7), relief="flat")
+    style.map("TButton", background=[("active", LINE)])
+    style.configure("Accent.TButton", background=ACCENT, foreground="#ffffff",
+                    bordercolor=ACCENT, lightcolor=ACCENT, darkcolor=ACCENT)
+    style.map("Accent.TButton", background=[("active", ACCENT_HOVER)])
+    style.configure("TRadiobutton", background=CARD, indicatorbackground=FIELD,
+                    indicatorforeground=ACCENT, padding=2)
+    style.map("TRadiobutton", background=[("active", CARD)], indicatorbackground=[("selected", FIELD)])
+    for option, value in (("background", FIELD), ("foreground", FG), ("selectBackground", ACCENT),
+                          ("selectForeground", "#ffffff"), ("font", font)):
+        root.option_add(f"*TCombobox*Listbox.{option}", value)
+
+
+def dark_title_bar(root):
+    if sys.platform != "win32":
+        return
+    import ctypes
+    root.update_idletasks()
+    hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+    on = ctypes.c_int(1)
+    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(on), ctypes.sizeof(on))
+
+
 class App(ttk.Frame):
     def __init__(self, root):
-        super().__init__(root, padding=12)
+        apply_theme(root)
+        super().__init__(root, padding=20)
         self.grid()
         root.title(f"fuser-edid {fe.__version__} (experimental)")
         root.resizable(False, False)
@@ -28,31 +76,51 @@ class App(ttk.Frame):
         self.fields = {key: tk.StringVar(value=default) for key, _, default in PARAMS}
         self.status = tk.StringVar(value="Not confirmed on any hardware. Writing overwrites the slot.")
 
-        ttk.Label(self, text="Preset slot").grid(row=0, column=0, sticky="w")
-        ttk.Combobox(self, textvariable=self.slot, state="readonly", width=26,
-                     values=[f"{n}: {r}" for n, r in fe.SLOTS.items()]).grid(row=0, column=1, sticky="we", pady=2)
-        ttk.Label(self, text="Serial port").grid(row=1, column=0, sticky="w")
-        self.ports = ttk.Combobox(self, textvariable=self.port, width=26)
-        self.ports.grid(row=1, column=1, sticky="we", pady=2)
-        ttk.Button(self, text="Refresh", command=self.refresh_ports).grid(row=1, column=2, padx=(6, 0))
+        ttk.Label(self, text="fuser-edid", style="Title.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(self, text="EDID writer for serial-configured video fusers",
+                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(0, 14))
 
-        box = ttk.LabelFrame(self, text="EDID source", padding=8)
-        box.grid(row=2, column=0, columnspan=3, sticky="we", pady=8)
-        ttk.Radiobutton(box, text="From parameters", value="params", variable=self.mode).grid(
-            row=0, column=0, columnspan=2, sticky="w")
-        for row, (key, label, _) in enumerate(PARAMS, 1):
-            ttk.Label(box, text=label).grid(row=row, column=0, sticky="w", padx=(20, 8))
-            ttk.Entry(box, textvariable=self.fields[key], width=24).grid(row=row, column=1, sticky="we", pady=1)
-        ttk.Radiobutton(box, text="From file", value="file", variable=self.mode).grid(
-            row=8, column=0, sticky="w", pady=(8, 0))
-        ttk.Entry(box, textvariable=self.path, width=24).grid(row=9, column=0, columnspan=2, sticky="we", padx=(20, 0))
-        ttk.Button(box, text="Browse", command=self.browse).grid(row=9, column=2, padx=(6, 0))
+        device = self.card(2, "DEVICE")
+        ttk.Label(device, text="Preset slot", style="Card.TLabel").grid(row=1, column=0, sticky="w")
+        ttk.Combobox(device, textvariable=self.slot, state="readonly",
+                     values=[f"{n}: {r}" for n, r in fe.SLOTS.items()]).grid(row=1, column=1, sticky="we", pady=3)
+        ttk.Label(device, text="Serial port", style="Card.TLabel").grid(row=2, column=0, sticky="w")
+        self.ports = ttk.Combobox(device, textvariable=self.port)
+        self.ports.grid(row=2, column=1, sticky="we", pady=3)
+        ttk.Button(device, text="Refresh", command=self.refresh_ports).grid(row=2, column=2, padx=(8, 0))
 
-        ttk.Button(self, text="Save EDID.bin", command=self.save).grid(row=3, column=0, sticky="w")
-        ttk.Button(self, text="Write to fuser", command=self.write).grid(row=3, column=1, sticky="e")
-        ttk.Label(self, textvariable=self.status, wraplength=380).grid(
-            row=4, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        source = self.card(3, "EDID SOURCE")
+        ttk.Radiobutton(source, text="From parameters", value="params", variable=self.mode).grid(
+            row=1, column=0, columnspan=3, sticky="w")
+        for row, (key, label, _) in enumerate(PARAMS, 2):
+            ttk.Label(source, text=label, style="Card.TLabel").grid(row=row, column=0, sticky="w")
+            entry = ttk.Entry(source, textvariable=self.fields[key])
+            entry.grid(row=row, column=1, columnspan=2, sticky="we", pady=2)
+            entry.bind("<FocusIn>", lambda _: self.mode.set("params"))
+        ttk.Radiobutton(source, text="From file", value="file", variable=self.mode).grid(
+            row=8, column=0, columnspan=3, sticky="w", pady=(10, 2))
+        ttk.Entry(source, textvariable=self.path).grid(row=9, column=0, columnspan=2, sticky="we")
+        ttk.Button(source, text="Browse", command=self.browse).grid(row=9, column=2, padx=(8, 0))
+
+        actions = ttk.Frame(self)
+        actions.grid(row=4, column=0, sticky="we", pady=(4, 0))
+        actions.columnconfigure(0, weight=1)
+        ttk.Button(actions, text="Save EDID.bin", command=self.save).grid(row=0, column=0, sticky="w")
+        ttk.Button(actions, text="Write to fuser", style="Accent.TButton", command=self.write).grid(
+            row=0, column=1, sticky="e")
+        ttk.Label(self, textvariable=self.status, style="Muted.TLabel", wraplength=420).grid(
+            row=5, column=0, sticky="w", pady=(14, 0))
         self.refresh_ports()
+        dark_title_bar(root)
+
+    def card(self, row, title):
+        frame = ttk.Frame(self, style="Card.TFrame", padding=14)
+        frame.grid(row=row, column=0, sticky="we", pady=(0, 12))
+        frame.columnconfigure(0, minsize=180)
+        frame.columnconfigure(1, minsize=170, weight=1)
+        frame.columnconfigure(2, minsize=90)
+        ttk.Label(frame, text=title, style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
+        return frame
 
     def refresh_ports(self):
         names = [p.device for p in serial.tools.list_ports.comports()]
